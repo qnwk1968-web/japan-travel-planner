@@ -1173,7 +1173,7 @@
   .fund-pos { color:#047857;font-weight:800; }
   .fund-neg { color:#dc2626;font-weight:800; }
   .fund-warn { margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#FEF2F2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;font-weight:700;line-height:1.5; }
-  .fund-round { display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed rgba(0,0,0,0.08);font-size:12px;color:var(--text);cursor:pointer; }
+  .fund-round { display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 0;border-top:1px dashed rgba(0,0,0,0.08);font-size:12px;color:var(--text);line-height:1.5; }
   .fund-btn { padding:7px 12px;border-radius:8px;border:none;font-size:12px;font-weight:800;cursor:pointer;background:var(--gold);color:#fff;white-space:nowrap;flex-shrink:0; }
   .fund-btn.ghost { background:var(--card);color:var(--text);border:1.5px solid var(--card-border); }
   .ex-split-chip { padding:6px 12px;border-radius:20px;border:1.5px solid var(--card-border);background:var(--card);color:var(--text-dim);font-size:12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0; }
@@ -4188,7 +4188,8 @@ function renderExpenseList() {
           ${mainAmt}
           <small>${it.subtotal ? `공급가 ¥${Number(it.subtotal).toLocaleString()} | ` : ''}${subAmt}</small>
         </div>
-        <button onclick="deleteItem('${it.id}');renderExpenseList();renderItinerary();" style="background:none;border:none;color:#9ca3af;font-size:16px;cursor:pointer;padding:0 2px;flex-shrink:0;">🗑</button>
+        <button onclick="closeExpenseList();editItem('${it.id}');" title="수정" style="background:none;border:none;color:#9ca3af;font-size:15px;cursor:pointer;padding:0 2px;flex-shrink:0;">✏️</button>
+        <button onclick="deleteItem('${it.id}');renderExpenseList();renderItinerary();" title="삭제" style="background:none;border:none;color:#9ca3af;font-size:16px;cursor:pointer;padding:0 2px;flex-shrink:0;">🗑</button>
       </div>`;
   });
   body.innerHTML = html;
@@ -4347,9 +4348,13 @@ function renderFundSheet() {
             <thead><tr><th>회원</th><th>낸 돈</th><th>쓴 돈</th><th>정산</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
-          ${rounds.length ? `<div style="margin-top:10px;font-size:10px;font-weight:800;color:var(--text-dim);">걷은 내역 (눌러서 수정)</div>` + rounds.map(d => {
+          ${rounds.length ? `<div style="margin-top:10px;font-size:10px;font-weight:800;color:var(--text-dim);">걷은 내역</div>` + rounds.map(d => {
             const sum = Object.values(d.amounts || {}).reduce((s, a) => s + (Number(a) || 0), 0);
-            return `<div class="fund-round" onclick="openDuesSheet('${def.key}','${d.id}')"><span>${escapeHtml(d.label || '회비')} <span style="color:var(--text-dim);">${escapeHtml(d.date || '')}</span></span><b>${fundMoney(def.key, sum)}</b></div>`;
+            return `<div class="fund-round">
+              <span style="flex:1;min-width:0;">${escapeHtml(d.label || '회비')} <span style="color:var(--text-dim);">${escapeHtml(d.date || '')}</span><br><b>${fundMoney(def.key, sum)}</b></span>
+              <button type="button" class="fund-btn ghost" style="padding:6px 10px;" onclick="openDuesSheet('${def.key}','${d.id}')">수정</button>
+              <button type="button" class="fund-btn ghost" style="padding:6px 10px;color:#dc2626;" onclick="deleteDuesById('${d.id}')">삭제</button>
+            </div>`;
           }).join('') : ''}
         </div>`;
     });
@@ -4396,7 +4401,8 @@ function removeFundMember(id) {
   const inDues = fund.dues.some(d => Number((d.amounts || {})[id]) > 0);
   const inExp = getItinerary().some(it => fundLedgerOf(it) && (it.payer === id || (Array.isArray(it.split) && it.split.includes(id))));
   if (inDues || inExp) { showToast('⚠️ 회비·지출 기록이 있는 회원은 삭제할 수 없습니다'); return; }
-  showConfirm({ icon: '👤', title: `${m.name} 님을 삭제할까요?`, msg: '회비·지출 기록이 없는 회원만 삭제됩니다.', okLabel: '삭제' }, () => {
+  showConfirm({ icon: '👤', title: `${m.name} 님을 삭제할까요?`, msg: '회비·지출 기록이 없는 회원만 삭제됩니다.', okLabel: '삭제' }, (ok) => {
+    if (!ok) return;   // 취소면 아무것도 하지 않는다
     const f = getFund();
     f.members = f.members.filter(x => x.id !== id);
     f.dues.forEach(d => { if (d.amounts) delete d.amounts[id]; });
@@ -4487,13 +4493,21 @@ function saveDuesRound() {
 }
 function deleteDuesRound() {
   if (!_duesEdit || !_duesEdit.id) return;
-  const id = _duesEdit.id;
-  showConfirm({ icon: '🗑️', title: '이 회비 기록을 삭제할까요?', msg: '걷은 돈에서 빠집니다.', okLabel: '삭제' }, () => {
+  deleteDuesById(_duesEdit.id);
+}
+// 걷은 내역 한 건 삭제 — 장부 목록의 [삭제]와 수정 화면의 [삭제]가 함께 쓴다
+function deleteDuesById(id) {
+  const rec = getFund().dues.find(d => d.id === id);
+  if (!rec) return;
+  const sum = Object.values(rec.amounts || {}).reduce((s, a) => s + (Number(a) || 0), 0);
+  showConfirm({ icon: '🗑️', title: `「${rec.label || '회비'}」 기록을 삭제할까요?`, msg: `걷은 돈에서 ${fundMoney(rec.wallet, sum)}이 빠집니다.`, okLabel: '삭제' }, (ok) => {
+    if (!ok) return;   // 취소면 아무것도 하지 않는다 (closeConfirm 이 취소 때도 콜백을 부른다)
     const fund = getFund();
     fund.dues = fund.dues.filter(d => d.id !== id);
     if (!saveFund(fund)) return;
     closeDuesSheet();
     renderFundSheet();
+    showToast('🗑 회비 기록을 삭제했습니다');
   });
 }
 
@@ -4660,11 +4674,12 @@ function fundTag(it) {
 }
 
 // ========== 앱 버전 정보 ==========
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const APP_BUILD = '2026-12-20';
-const APP_BUILD_NO = 39;   // 기능 변경마다 +1
-const APP_CACHE = 'v53';
+const APP_BUILD_NO = 40;   // 기능 변경마다 +1
+const APP_CACHE = 'v54';
 const APP_CHANGELOG = [
+  { ver: '1.7.1', date: '2026-12-20', note: '회비 장부 보완 — 걷은 내역마다 「수정」「삭제」 버튼 표시, 경비 내역에 수정(✏️) 버튼 추가. 삭제 확인창에서 「취소」를 눌러도 회원·회비 기록이 지워지던 문제 수정' },
   { ver: '1.7.0', date: '2026-12-20', note: '「회비 장부」 추가 — 회원을 등록하고 원화 회비(선경비)·엔화 회비(현지 경비)를 걷어 정산. 소요경비 입력 때 어느 회비에서 냈는지·부담 대상(전원/특정 회원)·대납한 사람을 고르면 회원별 낸 돈·쓴 돈·남은 돈(추가 부담)이 계산됨. 회비가 모자라면 1인당 추가로 걷을 금액 안내, 정산 내용을 카카오톡 글로 보내기. 경비 항목에 항공료·렌트비 추가' },
   { ver: '1.6.3', date: '2026-11-24', note: '지도에서 선택 정확도 개선 — 시설(핀·아이콘)을 탭하면 그 시설의 등록명·정확 좌표로 맵코드 조회(기존엔 지역·주소명이 뜨던 문제). 빈 곳을 탭하면 주소로 표시' },
   { ver: '1.6.2', date: '2026-11-24', note: '맵코드 검색 2가지 개선 — ① 이름 검색을 구글 플레이스로(일본어·한국어도 정확히 좌표 매칭, 지도 탭은 반대로 그 지점의 명칭을 자동 획득) ② 결과에 「📌 일정에 추가」 버튼 추가(며칠차만 고르면 명칭·좌표·맵코드가 그대로 일정에 저장)' },

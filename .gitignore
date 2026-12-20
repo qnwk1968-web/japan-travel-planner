@@ -1,2 +1,5 @@
 .DS_Store
 Thumbs.db
+# 키·메모 파일과 로컬 도구 설정은 올리지 않는다
+*api*.txt
+.claude/

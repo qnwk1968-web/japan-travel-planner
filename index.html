@@ -1154,6 +1154,32 @@
   .exlist-sum-label { font-size:10px;color:var(--text-dim);font-weight:600; }
   .exlist-sum-value { font-size:15px;font-weight:900;color:var(--gold);margin-top:2px; }
 
+  /* ===== 회비 장부 (공동 경비 정산) ===== */
+  .fund-overlay { position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:350;display:none;align-items:flex-end; }
+  .fund-overlay.open { display:flex; }
+  #duesOverlay { z-index:360; }
+  .fund-sec { margin-top:16px;padding:12px;border:1.5px solid var(--card-border);border-radius:14px;background:var(--surface); }
+  .fund-sec-title { font-size:13px;font-weight:900;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px; }
+  .fund-chip { display:inline-flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:20px;background:var(--card);border:1.5px solid var(--card-border);font-size:12px;font-weight:700;margin:0 6px 6px 0;color:var(--text);cursor:pointer; }
+  .fund-chip button { background:none;border:none;color:#9ca3af;font-size:14px;cursor:pointer;padding:0 4px;line-height:1; }
+  .fund-kpis { display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px; }
+  .fund-kpi { background:var(--card);border-radius:10px;padding:8px 4px;text-align:center; }
+  .fund-kpi-label { font-size:10px;color:var(--text-dim);font-weight:700; }
+  .fund-kpi-value { font-size:14px;font-weight:900;color:var(--text);margin-top:2px;font-variant-numeric:tabular-nums; }
+  .fund-table { width:100%;border-collapse:collapse;font-size:12px;color:var(--text); }
+  .fund-table th { font-size:10px;color:var(--text-dim);font-weight:700;text-align:right;padding:4px 4px; }
+  .fund-table td { padding:7px 4px;text-align:right;border-top:1px solid rgba(0,0,0,0.06);font-variant-numeric:tabular-nums;white-space:nowrap; }
+  .fund-table th:first-child, .fund-table td:first-child { text-align:left;font-weight:700; }
+  .fund-pos { color:#047857;font-weight:800; }
+  .fund-neg { color:#dc2626;font-weight:800; }
+  .fund-warn { margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#FEF2F2;border:1.5px solid #EF4444;color:#991B1B;font-size:12px;font-weight:700;line-height:1.5; }
+  .fund-round { display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed rgba(0,0,0,0.08);font-size:12px;color:var(--text);cursor:pointer; }
+  .fund-btn { padding:7px 12px;border-radius:8px;border:none;font-size:12px;font-weight:800;cursor:pointer;background:var(--gold);color:#fff;white-space:nowrap;flex-shrink:0; }
+  .fund-btn.ghost { background:var(--card);color:var(--text);border:1.5px solid var(--card-border); }
+  .ex-split-chip { padding:6px 12px;border-radius:20px;border:1.5px solid var(--card-border);background:var(--card);color:var(--text-dim);font-size:12px;font-weight:700;cursor:pointer;margin:0 6px 6px 0; }
+  .ex-split-chip.on { background:var(--gold);border-color:var(--gold);color:#fff; }
+  .dues-row { display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--text); }
+
   /* ===== EXPENSE TRACKER ===== */
   .expense-card {
     background: linear-gradient(135deg, #fff 60%, #FFFBEB 100%);
@@ -2395,6 +2421,9 @@
           </div>
         </div>
 
+        <!-- 회비 정산 (회원 등록 시: 어디서 냈나 · 낸 사람 · 부담 대상) -->
+        <div id="ex-fund-block" style="padding:10px 12px;border:1.5px solid var(--card-border);border-radius:12px;background:var(--surface);"></div>
+
         <!-- 합계 표시 -->
         <div id="ex-total-card" style="background:linear-gradient(135deg,#D64F7B,#A8377A);color:white;padding:14px 16px;border-radius:14px;margin:14px 0 10px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 12px rgba(214,79,123,0.3);">
           <div>
@@ -2554,6 +2583,15 @@
       <p style="font-size:12px;color:var(--text-dim);margin-bottom:4px;">표시할 메뉴를 선택하세요. 최대 12개까지 노출됩니다.</p>
       <div id="gridToggleList"></div>
 
+      <!-- 여행 회원·회비 -->
+      <div style="margin-top:18px;padding:12px;background:#F3F4F6;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <div style="font-size:12px;font-weight:800;">👥 여행 회원·회비</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px;line-height:1.5;">회원 이름을 등록하고 회비를 걷어 정산합니다</div>
+        </div>
+        <button type="button" class="fund-btn" onclick="closeGridSettings();openFundSheet();">회원 설정</button>
+      </div>
+
       <!-- 앱 정보 -->
       <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--divider,#eee);">
         <div style="font-size:13px;font-weight:800;color:var(--text-dim);margin-bottom:10px;">📦 앱 정보</div>
@@ -2628,11 +2666,41 @@
   <div class="exlist-sheet" onclick="event.stopPropagation()">
     <div class="exlist-header">
       <div class="exlist-title">💴 경비 내역 조회</div>
-      <button onclick="closeExpenseList()" style="background:none;border:none;font-size:22px;color:var(--text-dim);cursor:pointer;padding:0 4px;">✕</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="fund-btn ghost" style="padding:5px 10px;font-size:11px;" onclick="closeExpenseList();openFundSheet();">👥 회비 장부</button>
+        <button onclick="closeExpenseList()" style="background:none;border:none;font-size:22px;color:var(--text-dim);cursor:pointer;padding:0 4px;">✕</button>
+      </div>
     </div>
     <div class="exlist-summary" id="exlistSummary"></div>
     <div class="exlist-filters" id="exlistFilters"></div>
     <div class="exlist-body" id="exlistBody"></div>
+  </div>
+</div>
+
+<!-- 회비 장부 (회원·회비·정산) -->
+<div class="fund-overlay" id="fundOverlay" onclick="closeFundSheet()">
+  <div class="exlist-sheet" onclick="event.stopPropagation()">
+    <div class="exlist-header">
+      <div class="exlist-title">👥 회비 장부 <span id="fundTripName" style="font-size:11px;font-weight:700;color:var(--text-dim);"></span></div>
+      <button onclick="closeFundSheet()" style="background:none;border:none;font-size:22px;color:var(--text-dim);cursor:pointer;padding:0 4px;">✕</button>
+    </div>
+    <div class="exlist-body" id="fundBody"></div>
+  </div>
+</div>
+
+<!-- 회비 걷기 (회차 입력) -->
+<div class="fund-overlay" id="duesOverlay" onclick="closeDuesSheet()">
+  <div class="exlist-sheet" onclick="event.stopPropagation()">
+    <div class="exlist-header">
+      <div class="exlist-title" id="duesTitle">회비 걷기</div>
+      <button onclick="closeDuesSheet()" style="background:none;border:none;font-size:22px;color:var(--text-dim);cursor:pointer;padding:0 4px;">✕</button>
+    </div>
+    <div class="exlist-body" id="duesBody" style="padding-top:12px;"></div>
+    <div style="display:flex;gap:8px;padding:10px 16px 14px;">
+      <button class="btn btn-outline" id="duesDeleteBtn" style="display:none;color:#dc2626;" onclick="deleteDuesRound()">삭제</button>
+      <button class="btn btn-outline" style="flex:1;" onclick="closeDuesSheet()">취소</button>
+      <button class="btn btn-primary" style="flex:1;" onclick="saveDuesRound()">✅ 저장</button>
+    </div>
   </div>
 </div>
 
@@ -3112,7 +3180,9 @@ window.addEventListener('beforeinstallprompt', e => {
 
 function generateShareUrl(trip) {
   try {
-    const data = JSON.stringify({ trip });
+    // 회비 장부(회원 이름·낸 돈)는 일정 공유 링크에 싣지 않는다 — 정산은 「정산 내용 보내기」로 따로 보낸다
+    const { fund, ...shareTrip } = trip;
+    const data = JSON.stringify({ trip: shareTrip });
     // URL-safe base64: +/=  ->  -_~  (메신저 URL 인코딩에서 안전)
     const encoded = btoa(unescape(encodeURIComponent(data)))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '~');
@@ -3586,7 +3656,7 @@ function addPharmacyFromNearby(payload) {
   } catch(e) { console.warn(e); showToast('⚠️ 일정 추가 실패'); }
 }
 // ========== EXPENSE MULTI-ROW ==========
-const EXPENSE_CATEGORIES = ['🍜 식비','🚇 교통','🏨 숙박','🏯 관광/입장료','🛍️ 쇼핑','⛽ 주유/렌트카','📱 통신/Wi-Fi','🎫 입장권/티켓','💊 의료/약품','🎁 선물','📌 기타'];
+const EXPENSE_CATEGORIES = ['🍜 식비','✈️ 항공료','🚗 렌트비','🚇 교통','🏨 숙박','🏯 관광/입장료','🛍️ 쇼핑','⛽ 주유/렌트카','📱 통신/Wi-Fi','🎫 입장권/티켓','💊 의료/약품','🎁 선물','📌 기타'];
 // Gemini API 키는 사용자가 설정에서 직접 입력 (공개 저장소에 키 노출 방지)
 function getGeminiKey() {
   return (localStorage.getItem('gemini-api-key') || '').trim();
@@ -3840,6 +3910,7 @@ function updateExpenseTotal() {
   const sym = cur === 'JPY' ? '¥' : cur === 'KRW' ? '₩' : cur === 'USD' ? '$' : '';
   document.getElementById('ex-total-value').textContent = sym + total.toLocaleString();
   document.getElementById('ex-row-count').textContent = `(${count}개)`;
+  if (typeof updateExSplitInfo === 'function') updateExSplitInfo();   // 부담 대상 1인당 금액
 }
 
 function parseJapaneseReceiptText(text) {
@@ -3930,6 +4001,8 @@ function buildExpenseItems() {
   const cur = document.getElementById('ex-cur').value;
   const memo = document.getElementById('ex-memo').value.trim();
   if (!date) { showToast('⚠️ 날짜를 입력하세요'); return null; }
+  const fundInfo = readExFund(cur);   // 회비 정산 정보 ({}=개인 지출, null=입력 오류)
+  if (fundInfo === null) return null;
   const items = [];
   const ts = Date.now();
   document.querySelectorAll('#ex-rows-container .ex-row').forEach((row, i) => {
@@ -3951,6 +4024,7 @@ function buildExpenseItems() {
       subtotal: subtotal || undefined,
       tax: tax || undefined,
       memo,
+      ...fundInfo,
     });
   });
   if (items.length === 0) { showToast('⚠️ 항목명과 금액을 1개 이상 입력하세요'); return null; }
@@ -4097,18 +4171,22 @@ function renderExpenseList() {
       lastDate = d;
     }
     const catIcon = (it.category || '📌 기타').split(' ')[0];
-    const amtJPY = it.currency === 'KRW' ? Math.round(it.cost / getCurrentRate()) : it.cost;
+    const isKRW = it.currency === 'KRW';
+    const amtJPY = isKRW ? Math.round(it.cost / getCurrentRate()) : it.cost;
     const amtKRW = Math.round(amtJPY * getCurrentRate());
+    // 원화로 낸 항목은 ₩로 적는다 (전에는 원화 금액에도 ¥가 붙었다)
+    const mainAmt = isKRW ? `₩${Number(it.cost).toLocaleString()}` : `¥${Number(it.cost).toLocaleString()}`;
+    const subAmt = isKRW ? `≈¥${amtJPY.toLocaleString()}` : `≈₩${amtKRW.toLocaleString()}`;
     html += `
       <div class="exlist-item">
         <div class="exlist-cat-icon">${catIcon}</div>
         <div class="exlist-info">
           <div class="exlist-name">${escapeHtml(it.name || '미입력')}</div>
-          <div class="exlist-meta">${escapeHtml(it.category || '📌 기타')}${it.payment ? ' · ' + escapeHtml(it.payment) : ''}${it.time ? ' · ' + it.time : ''}${it.tax ? ` · 세금 ¥${Number(it.tax).toLocaleString()}` : ''}</div>
+          <div class="exlist-meta">${escapeHtml(it.category || '📌 기타')}${it.payment ? ' · ' + escapeHtml(it.payment) : ''}${it.time ? ' · ' + it.time : ''}${it.tax ? ` · 세금 ¥${Number(it.tax).toLocaleString()}` : ''}${escapeHtml(fundTag(it))}</div>
         </div>
         <div class="exlist-amount">
-          ¥${Number(it.cost).toLocaleString()}
-          <small>${it.subtotal ? `공급가 ¥${Number(it.subtotal).toLocaleString()} | ` : ''}≈₩${amtKRW.toLocaleString()}</small>
+          ${mainAmt}
+          <small>${it.subtotal ? `공급가 ¥${Number(it.subtotal).toLocaleString()} | ` : ''}${subAmt}</small>
         </div>
         <button onclick="deleteItem('${it.id}');renderExpenseList();renderItinerary();" style="background:none;border:none;color:#9ca3af;font-size:16px;cursor:pointer;padding:0 2px;flex-shrink:0;">🗑</button>
       </div>`;
@@ -4121,12 +4199,473 @@ function setExlistFilter(cat) {
   renderExpenseList();
 }
 
+// ========== 회비 장부 (공동 경비 정산) ==========
+// 여행(trip)마다 fund = { members:[{id,name}], dues:[{id,wallet,label,date,amounts:{회원id:금액}}] }
+// 지갑(wallet) 두 개: KRW = 원화 회비(선경비), LOCAL = 엔화 회비(현지 경비). 두 통화는 섞지 않고 따로 정산한다.
+// 지출(expense 항목)에는 wallet('KRW'|'LOCAL'|'PAID')·payer(대납한 회원)·split(부담 회원 id 목록)이 붙는다.
+// wallet 이 없으면 개인 지출 — 정산에 들어가지 않는다.
+const FUND_LEDGERS = [
+  { key: 'KRW',   name: '원화 회비',  sub: '선경비',    sym: '₩', cur: 'KRW', unit: 1000 },
+  { key: 'LOCAL', name: '엔화 회비',  sub: '현지 경비', sym: '¥', cur: 'JPY', unit: 100 },
+];
+function fundLedgerDef(key) { return FUND_LEDGERS.find(l => l.key === key) || FUND_LEDGERS[0]; }
+
+function getFund() {
+  const t = getActiveTrip();
+  const f = (t && t.fund) || {};
+  return { members: Array.isArray(f.members) ? f.members : [], dues: Array.isArray(f.dues) ? f.dues : [] };
+}
+function saveFund(fund) {
+  const trips = getAllTrips();
+  const active = getActiveTrip();
+  const idx = active ? trips.findIndex(t => t.id === active.id) : -1;
+  if (idx < 0) { showToast('⚠️ 여행을 먼저 만들어 주세요'); return false; }
+  trips[idx].fund = { members: fund.members, dues: fund.dues };
+  trips[idx].updatedAt = new Date().toISOString().split('T')[0];
+  saveAllTrips(trips);
+  return true;
+}
+function fundMemberName(id) {
+  const m = getFund().members.find(x => x.id === id);
+  return m ? m.name : '(삭제된 회원)';
+}
+// 이 지출이 어느 장부에 속하는가 (대납은 통화로 가른다)
+function fundLedgerOf(it) {
+  if (!it || it.type !== 'expense' || !it.wallet) return null;
+  if (it.wallet === 'KRW' || it.wallet === 'LOCAL') return it.wallet;
+  if (it.wallet === 'PAID') return it.currency === 'KRW' ? 'KRW' : 'LOCAL';
+  return null;
+}
+function fundMoney(key, v) {
+  const r = Math.round(v);
+  return (r < 0 ? '-' : '') + fundLedgerDef(key).sym + Math.abs(r).toLocaleString();
+}
+
+// 회원별 낸 돈·쓴 돈·잔액 계산
+//  낸 돈 = 걷은 회비 + 대납한 금액 / 쓴 돈 = 부담 대상으로 지정된 지출의 1인 몫 합
+//  지갑 잔액(cash) = 걷은 회비 - 회비에서 나간 지출 (대납은 지갑에서 나가지 않는다)
+function computeFund() {
+  const fund = getFund();
+  const ids = fund.members.map(m => m.id);
+  const L = {};
+  FUND_LEDGERS.forEach(d => {
+    const g = { collected: 0, spentWallet: 0, spentPaid: 0, count: 0, paid: {}, used: {}, bal: {}, cash: 0 };
+    ids.forEach(id => { g.paid[id] = 0; g.used[id] = 0; });
+    L[d.key] = g;
+  });
+  fund.dues.forEach(d => {
+    const g = L[d.wallet];
+    if (!g) return;
+    Object.entries(d.amounts || {}).forEach(([id, a]) => {
+      const n = Number(a) || 0;
+      if (!(id in g.paid) || n <= 0) return;
+      g.paid[id] += n; g.collected += n;
+    });
+  });
+  getItinerary().forEach(it => {
+    const key = fundLedgerOf(it);
+    const amt = Number(it.cost) || 0;
+    if (!key || amt <= 0 || !ids.length) return;
+    const g = L[key];
+    let split = (Array.isArray(it.split) ? it.split : []).filter(id => id in g.used);
+    if (!split.length) split = ids.slice();
+    const share = amt / split.length;
+    split.forEach(id => { g.used[id] += share; });
+    if (it.wallet === 'PAID') {
+      if (it.payer in g.paid) g.paid[it.payer] += amt;
+      g.spentPaid += amt;
+    } else {
+      g.spentWallet += amt;
+    }
+    g.count++;
+  });
+  FUND_LEDGERS.forEach(d => {
+    const g = L[d.key];
+    g.cash = g.collected - g.spentWallet;
+    ids.forEach(id => { g.bal[id] = g.paid[id] - g.used[id]; });
+  });
+  return { fund, L };
+}
+
+// ----- 장부 화면 -----
+function openFundSheet() {
+  if (!getActiveTrip()) { showToast('⚠️ 여행을 먼저 만들어 주세요'); return; }
+  renderFundSheet();
+  document.getElementById('fundOverlay').classList.add('open');
+  if (window.trackEvent) trackEvent('open_fund');
+}
+function closeFundSheet() {
+  document.getElementById('fundOverlay').classList.remove('open');
+  renderExFundBlock();   // 경비 입력창이 열려 있으면 회원·잔액을 새로 그린다
+}
+function renderFundSheet() {
+  const { fund, L } = computeFund();
+  const trip = getActiveTrip();
+  document.getElementById('fundTripName').textContent = trip ? '· ' + trip.name : '';
+  const members = fund.members;
+
+  let html = `
+    <div class="fund-sec" style="margin-top:12px;">
+      <div class="fund-sec-title"><span>회원 ${members.length}명</span></div>
+      <div>${members.map(m => `
+        <span class="fund-chip" onclick="renameFundMember('${m.id}')" title="눌러서 이름 변경">${escapeHtml(m.name)}
+          <button type="button" onclick="event.stopPropagation();removeFundMember('${m.id}')" title="삭제">✕</button>
+        </span>`).join('') || '<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">함께 가는 사람 이름을 추가하세요.</div>'}
+      </div>
+      <div style="display:flex;gap:6px;margin-top:4px;">
+        <input class="form-input" id="fundNewMember" placeholder="회원 이름" maxlength="12" style="flex:1;padding:9px 10px;font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();addFundMember();}">
+        <button type="button" class="fund-btn" onclick="addFundMember()">추가</button>
+      </div>
+    </div>`;
+
+  if (members.length) {
+    FUND_LEDGERS.forEach(def => {
+      const g = L[def.key];
+      const rounds = fund.dues.filter(d => d.wallet === def.key);
+      const short = g.cash < 0 ? Math.ceil(-g.cash / members.length / def.unit) * def.unit : 0;
+      const rows = members.map(m => {
+        const b = Math.round(g.bal[m.id]);
+        const cell = b > 0 ? `<span class="fund-pos">남음 ${fundMoney(def.key, b)}</span>`
+                   : b < 0 ? `<span class="fund-neg">추가 부담 ${fundMoney(def.key, -b)}</span>`
+                   : '<span style="color:var(--text-dim);">0</span>';
+        return `<tr><td>${escapeHtml(m.name)}</td><td>${fundMoney(def.key, g.paid[m.id])}</td><td>${fundMoney(def.key, g.used[m.id])}</td><td>${cell}</td></tr>`;
+      }).join('');
+      html += `
+        <div class="fund-sec">
+          <div class="fund-sec-title">
+            <span>${def.name} <span style="font-size:11px;font-weight:700;color:var(--text-dim);">${def.sub}</span></span>
+            <button type="button" class="fund-btn" onclick="openDuesSheet('${def.key}')">+ 회비 걷기</button>
+          </div>
+          <div class="fund-kpis">
+            <div class="fund-kpi"><div class="fund-kpi-label">걷은 돈</div><div class="fund-kpi-value">${fundMoney(def.key, g.collected)}</div></div>
+            <div class="fund-kpi"><div class="fund-kpi-label">회비 지출</div><div class="fund-kpi-value">${fundMoney(def.key, g.spentWallet)}</div></div>
+            <div class="fund-kpi"><div class="fund-kpi-label">지갑 잔액</div><div class="fund-kpi-value ${g.cash < 0 ? 'fund-neg' : ''}">${fundMoney(def.key, g.cash)}</div></div>
+          </div>
+          ${g.cash < 0 ? `<div class="fund-warn">회비가 ${fundMoney(def.key, -g.cash)} 모자랍니다. 1인당 약 ${fundMoney(def.key, short)}씩 더 걷어야 합니다.</div>` : ''}
+          ${g.spentPaid > 0 ? `<div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;">회원 대납 ${fundMoney(def.key, g.spentPaid)}은 낸 사람의 '낸 돈'에 더했습니다.</div>` : ''}
+          <table class="fund-table">
+            <thead><tr><th>회원</th><th>낸 돈</th><th>쓴 돈</th><th>정산</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+          ${rounds.length ? `<div style="margin-top:10px;font-size:10px;font-weight:800;color:var(--text-dim);">걷은 내역 (눌러서 수정)</div>` + rounds.map(d => {
+            const sum = Object.values(d.amounts || {}).reduce((s, a) => s + (Number(a) || 0), 0);
+            return `<div class="fund-round" onclick="openDuesSheet('${def.key}','${d.id}')"><span>${escapeHtml(d.label || '회비')} <span style="color:var(--text-dim);">${escapeHtml(d.date || '')}</span></span><b>${fundMoney(def.key, sum)}</b></div>`;
+          }).join('') : ''}
+        </div>`;
+    });
+    html += `
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <button type="button" class="fund-btn ghost" style="flex:1;padding:11px;" onclick="closeFundSheet();openExpenseList();">💴 지출 내역</button>
+        <button type="button" class="fund-btn" style="flex:1;padding:11px;" onclick="shareFundText()">💬 정산 내용 보내기</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);line-height:1.6;margin-top:10px;">
+        지출은 「소요경비」에서 입력할 때 어느 회비에서 냈는지와 부담 대상을 고르면 여기에 반영됩니다.<br>
+        이 장부는 이 휴대폰에만 저장됩니다. 원화와 엔화는 따로 정산합니다.
+      </div>`;
+  }
+  document.getElementById('fundBody').innerHTML = html;
+}
+
+// ----- 회원 -----
+function addFundMember() {
+  const input = document.getElementById('fundNewMember');
+  const name = (input.value || '').trim();
+  if (!name) { showToast('⚠️ 이름을 입력하세요'); return; }
+  const fund = getFund();
+  if (fund.members.some(m => m.name === name)) { showToast('⚠️ 같은 이름이 이미 있습니다'); return; }
+  fund.members.push({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name });
+  if (!saveFund(fund)) return;
+  renderFundSheet();
+  const again = document.getElementById('fundNewMember');
+  if (again) again.focus();
+}
+function renameFundMember(id) {
+  const fund = getFund();
+  const m = fund.members.find(x => x.id === id);
+  if (!m) return;
+  const name = (prompt('회원 이름을 바꿉니다:', m.name) || '').trim();
+  if (!name || name === m.name) return;
+  if (fund.members.some(x => x.id !== id && x.name === name)) { showToast('⚠️ 같은 이름이 이미 있습니다'); return; }
+  m.name = name;
+  if (saveFund(fund)) renderFundSheet();
+}
+function removeFundMember(id) {
+  const fund = getFund();
+  const m = fund.members.find(x => x.id === id);
+  if (!m) return;
+  const inDues = fund.dues.some(d => Number((d.amounts || {})[id]) > 0);
+  const inExp = getItinerary().some(it => fundLedgerOf(it) && (it.payer === id || (Array.isArray(it.split) && it.split.includes(id))));
+  if (inDues || inExp) { showToast('⚠️ 회비·지출 기록이 있는 회원은 삭제할 수 없습니다'); return; }
+  showConfirm({ icon: '👤', title: `${m.name} 님을 삭제할까요?`, msg: '회비·지출 기록이 없는 회원만 삭제됩니다.', okLabel: '삭제' }, () => {
+    const f = getFund();
+    f.members = f.members.filter(x => x.id !== id);
+    f.dues.forEach(d => { if (d.amounts) delete d.amounts[id]; });
+    if (saveFund(f)) renderFundSheet();
+  });
+}
+
+// ----- 회비 걷기 (회차) -----
+let _duesEdit = null;   // { id|null, wallet }
+function openDuesSheet(wallet, id) {
+  const { fund, L } = computeFund();
+  if (!fund.members.length) { showToast('⚠️ 회원을 먼저 등록하세요'); return; }
+  const exist = id ? fund.dues.find(d => d.id === id) : null;
+  const def = fundLedgerDef(exist ? exist.wallet : wallet);
+  _duesEdit = { id: exist ? exist.id : null, wallet: def.key };
+  const n = fund.dues.filter(d => d.wallet === def.key).length;
+  const g = L[def.key];
+  // 새 회차: 모자라면 1인당 부족분을 미리 채워 준다
+  const suggest = (!exist && g.cash < 0) ? Math.ceil(-g.cash / fund.members.length / def.unit) * def.unit : '';
+  const label = exist ? (exist.label || '') : (n === 0 ? '1차 회비' : `${n + 1}차 회비 (추가)`);
+  const date = exist ? (exist.date || '') : new Date().toISOString().slice(0, 10);
+  document.getElementById('duesTitle').textContent = `${def.name} ${exist ? '수정' : '걷기'}`;
+  document.getElementById('duesDeleteBtn').style.display = exist ? '' : 'none';
+  document.getElementById('duesBody').innerHTML = `
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">이름</label><input class="form-input" id="duesLabel" maxlength="20" value="${escapeHtml(label)}"></div>
+      <div class="form-group"><label class="form-label">걷은 날</label><input class="form-input" id="duesDate" type="date" value="${escapeHtml(date)}"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">1인당 금액 (${def.sym})</label>
+      <div style="display:flex;gap:6px;">
+        <input class="form-input" id="duesPerHead" type="number" inputmode="decimal" placeholder="0" value="${suggest}" style="flex:1;">
+        <button type="button" class="fund-btn" onclick="applyDuesPerHead()">전원 적용</button>
+      </div>
+    </div>
+    <label class="form-label" style="display:block;margin-top:6px;">회원별 낸 금액 (다르게 냈으면 고치세요)</label>
+    ${fund.members.map(m => {
+      const v = exist ? (Number((exist.amounts || {})[m.id]) || '') : suggest;
+      return `<div class="dues-row"><span>${escapeHtml(m.name)}</span><input class="form-input dues-amt" data-id="${m.id}" type="number" inputmode="decimal" placeholder="0" value="${v}" oninput="updateDuesTotal()" style="padding:8px;text-align:right;"></div>`;
+    }).join('')}
+    <div style="display:flex;justify-content:space-between;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--surface);font-size:13px;font-weight:800;color:var(--text);">
+      <span>합계</span><span id="duesTotal">${def.sym}0</span>
+    </div>`;
+  updateDuesTotal();
+  document.getElementById('duesOverlay').classList.add('open');
+}
+function closeDuesSheet() {
+  document.getElementById('duesOverlay').classList.remove('open');
+  _duesEdit = null;
+}
+function applyDuesPerHead() {
+  const v = parseFloat(document.getElementById('duesPerHead').value);
+  if (isNaN(v) || v < 0) { showToast('⚠️ 1인당 금액을 입력하세요'); return; }
+  document.querySelectorAll('#duesBody .dues-amt').forEach(inp => { inp.value = v; });
+  updateDuesTotal();
+}
+function updateDuesTotal() {
+  if (!_duesEdit) return;
+  let sum = 0;
+  document.querySelectorAll('#duesBody .dues-amt').forEach(inp => { const v = parseFloat(inp.value); if (!isNaN(v) && v > 0) sum += v; });
+  document.getElementById('duesTotal').textContent = fundMoney(_duesEdit.wallet, sum);
+}
+function saveDuesRound() {
+  if (!_duesEdit) return;
+  const amounts = {};
+  let sum = 0;
+  document.querySelectorAll('#duesBody .dues-amt').forEach(inp => {
+    const v = parseFloat(inp.value);
+    if (!isNaN(v) && v > 0) { amounts[inp.dataset.id] = v; sum += v; }
+  });
+  if (sum <= 0) { showToast('⚠️ 금액을 입력하세요'); return; }
+  const fund = getFund();
+  const rec = {
+    id: _duesEdit.id || ('d' + Date.now().toString(36)),
+    wallet: _duesEdit.wallet,
+    label: document.getElementById('duesLabel').value.trim() || '회비',
+    date: document.getElementById('duesDate').value || '',
+    amounts,
+  };
+  const idx = fund.dues.findIndex(d => d.id === rec.id);
+  if (idx >= 0) fund.dues[idx] = rec; else fund.dues.push(rec);
+  if (!saveFund(fund)) return;
+  const wallet = _duesEdit.wallet;
+  closeDuesSheet();
+  renderFundSheet();
+  showToast(`✅ ${fundLedgerDef(wallet).name} ${fundMoney(wallet, sum)} 반영`);
+  if (window.trackEvent) trackEvent('fund_dues', { wallet });
+}
+function deleteDuesRound() {
+  if (!_duesEdit || !_duesEdit.id) return;
+  const id = _duesEdit.id;
+  showConfirm({ icon: '🗑️', title: '이 회비 기록을 삭제할까요?', msg: '걷은 돈에서 빠집니다.', okLabel: '삭제' }, () => {
+    const fund = getFund();
+    fund.dues = fund.dues.filter(d => d.id !== id);
+    if (!saveFund(fund)) return;
+    closeDuesSheet();
+    renderFundSheet();
+  });
+}
+
+// ----- 정산 내용 글로 보내기 -----
+function buildFundShareText() {
+  const { fund, L } = computeFund();
+  const trip = getActiveTrip();
+  const lines = [`[${trip ? trip.name : '여행'}] 회비 정산 (${new Date().toISOString().slice(0, 10)} 기준)`];
+  FUND_LEDGERS.forEach(def => {
+    const g = L[def.key];
+    if (g.collected <= 0 && g.count === 0) return;
+    lines.push('', `■ ${def.name}`, `걷은 돈 ${fundMoney(def.key, g.collected)} / 회비 지출 ${fundMoney(def.key, g.spentWallet)} / 지갑 잔액 ${fundMoney(def.key, g.cash)}`);
+    if (g.spentPaid > 0) lines.push(`(회원 대납 ${fundMoney(def.key, g.spentPaid)} 포함 정산)`);
+    fund.members.forEach(m => {
+      const b = Math.round(g.bal[m.id]);
+      const res = b > 0 ? `남음 ${fundMoney(def.key, b)}` : b < 0 ? `추가 부담 ${fundMoney(def.key, -b)}` : '정산 완료';
+      lines.push(`- ${m.name}: 낸 돈 ${fundMoney(def.key, g.paid[m.id])}, 쓴 돈 ${fundMoney(def.key, g.used[m.id])} → ${res}`);
+    });
+  });
+  if (lines.length === 1) lines.push('', '아직 걷은 회비나 회비 지출이 없습니다.');
+  return lines.join('\n');
+}
+async function shareFundText() {
+  const text = buildFundShareText();
+  if (window.trackEvent) trackEvent('fund_share');
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); showToast('📋 정산 내용을 복사했습니다. 카카오톡에 붙여넣으세요'); }
+  catch (e) { prompt('아래 내용을 복사하세요:', text); }
+}
+
+// ----- 경비 입력창 안의 회비 정산 칸 -----
+let _exFund = { wallet: '', payer: '', split: [] };
+function initExFund(it) {
+  const ids = getFund().members.map(m => m.id);
+  if (it && it.type === 'expense') {
+    _exFund = { wallet: it.wallet || '', payer: it.payer || '', split: (Array.isArray(it.split) ? it.split : []).filter(id => ids.includes(id)) };
+  } else {
+    _exFund = { wallet: ids.length ? (localStorage.getItem('fund-last-wallet') || '') : '', payer: '', split: [] };
+  }
+  if (!_exFund.split.length) _exFund.split = ids.slice();
+  if (!ids.includes(_exFund.payer)) _exFund.payer = ids[0] || '';
+  if (!it) applyExWalletCurrency();
+  renderExFundBlock();
+}
+function applyExWalletCurrency() {
+  const cur = document.getElementById('ex-cur');
+  if (!cur) return;
+  if (_exFund.wallet === 'KRW') cur.value = 'KRW';
+  else if (_exFund.wallet === 'LOCAL') cur.value = 'JPY';
+}
+function renderExFundBlock() {
+  const el = document.getElementById('ex-fund-block');
+  if (!el) return;
+  const { fund, L } = computeFund();
+  const members = fund.members;
+  const ids = members.map(m => m.id);
+  if (!members.length) {
+    _exFund.wallet = '';
+    el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <span style="font-size:11px;color:var(--text-dim);line-height:1.5;">👥 회원을 등록하면 회비에서 차감하고 정산할 수 있습니다</span>
+      <button type="button" class="fund-btn" onclick="openFundSheet()">회원 설정</button></div>`;
+    return;
+  }
+  _exFund.split = _exFund.split.filter(id => ids.includes(id));
+  if (!_exFund.split.length) _exFund.split = ids.slice();
+  if (!ids.includes(_exFund.payer)) _exFund.payer = ids[0];
+  const w = _exFund.wallet;
+  const all = _exFund.split.length === ids.length;
+  const cashNote = (w === 'KRW' || w === 'LOCAL')
+    ? `<div style="font-size:11px;font-weight:700;margin-top:4px;" class="${L[w].cash < 0 ? 'fund-neg' : ''}">지금 지갑 잔액 ${fundMoney(w, L[w].cash)}</div>` : '';
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <span style="font-size:12px;font-weight:900;color:var(--text);">👥 회비 정산</span>
+      <button type="button" class="fund-btn ghost" style="padding:5px 10px;font-size:11px;" onclick="openFundSheet()">장부 보기</button>
+    </div>
+    <label class="form-label">어디서 냈나요</label>
+    <select class="form-select" id="ex-wallet" onchange="onExWalletChange(this.value)">
+      <option value=""${w === '' ? ' selected' : ''}>개인 지출 (정산 제외)</option>
+      <option value="KRW"${w === 'KRW' ? ' selected' : ''}>원화 회비에서</option>
+      <option value="LOCAL"${w === 'LOCAL' ? ' selected' : ''}>엔화 회비에서</option>
+      <option value="PAID"${w === 'PAID' ? ' selected' : ''}>회원이 대신 냄 (대납)</option>
+    </select>
+    ${cashNote}
+    <div style="display:${w === 'PAID' ? '' : 'none'};margin-top:8px;">
+      <label class="form-label">낸 사람</label>
+      <select class="form-select" id="ex-payer" onchange="_exFund.payer=this.value">
+        ${members.map(m => `<option value="${m.id}"${m.id === _exFund.payer ? ' selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div style="display:${w ? '' : 'none'};margin-top:8px;">
+      <label class="form-label">부담 대상 <span id="ex-split-info" style="font-weight:700;color:var(--text-dim);"></span></label>
+      <div>
+        <button type="button" class="ex-split-chip${all ? ' on' : ''}" onclick="toggleExSplit('*')">전원</button>
+        ${members.map(m => `<button type="button" class="ex-split-chip${!all && _exFund.split.includes(m.id) ? ' on' : ''}" onclick="toggleExSplit('${m.id}')">${escapeHtml(m.name)}</button>`).join('')}
+      </div>
+    </div>`;
+  updateExSplitInfo();
+}
+function onExWalletChange(v) {
+  _exFund.wallet = v;
+  applyExWalletCurrency();
+  renderExFundBlock();
+  updateExpenseTotal();
+}
+function toggleExSplit(id) {
+  const ids = getFund().members.map(m => m.id);
+  if (id === '*') {
+    _exFund.split = ids.slice();
+  } else if (_exFund.split.length === ids.length) {
+    _exFund.split = [id];                       // 전원 상태에서 한 명을 누르면 그 사람만
+  } else if (_exFund.split.includes(id)) {
+    if (_exFund.split.length === 1) { showToast('⚠️ 부담 대상은 한 명 이상이어야 합니다'); return; }
+    _exFund.split = _exFund.split.filter(x => x !== id);
+  } else {
+    _exFund.split = ids.filter(x => x === id || _exFund.split.includes(x));
+  }
+  renderExFundBlock();
+}
+function updateExSplitInfo() {
+  const el = document.getElementById('ex-split-info');
+  if (!el) return;
+  let total = 0;
+  document.querySelectorAll('#ex-rows-container .ex-row-amount').forEach(inp => { const v = parseFloat(inp.value); if (!isNaN(v) && v > 0) total += v; });
+  const n = _exFund.split.length || 1;
+  const cur = document.getElementById('ex-cur').value;
+  const sym = cur === 'KRW' ? '₩' : cur === 'JPY' ? '¥' : '$';
+  el.textContent = total > 0 ? `(${n}명 · 1인당 ${sym}${Math.round(total / n).toLocaleString()})` : `(${n}명)`;
+}
+// 저장할 때 읽는다. {} = 개인 지출, null = 입력 오류(저장 중단)
+function readExFund(cur) {
+  const ids = getFund().members.map(m => m.id);
+  if (!ids.length) return {};
+  const w = _exFund.wallet;
+  localStorage.setItem('fund-last-wallet', w);
+  if (!w) return {};
+  if (w === 'KRW' && cur !== 'KRW') { showToast('⚠️ 원화 회비 지출은 통화를 원(₩)으로 맞춰 주세요'); return null; }
+  if (w === 'LOCAL' && cur !== 'JPY') { showToast('⚠️ 엔화 회비 지출은 통화를 엔(¥)으로 맞춰 주세요'); return null; }
+  if (w === 'PAID' && cur !== 'KRW' && cur !== 'JPY') { showToast('⚠️ 대납 정산은 원(₩)·엔(¥)만 됩니다'); return null; }
+  const split = _exFund.split.filter(id => ids.includes(id));
+  if (!split.length) { showToast('⚠️ 부담 대상을 고르세요'); return null; }
+  const out = { wallet: w, split };
+  if (w === 'PAID') {
+    if (!ids.includes(_exFund.payer)) { showToast('⚠️ 낸 사람을 고르세요'); return null; }
+    out.payer = _exFund.payer;
+  }
+  return out;
+}
+// 저장 직후 토스트에 붙일 지갑 잔액 안내
+function fundCashNote(it) {
+  if (!it || (it.wallet !== 'KRW' && it.wallet !== 'LOCAL')) return '';
+  const g = computeFund().L[it.wallet];
+  const name = fundLedgerDef(it.wallet).name;
+  return g.cash < 0 ? ` · ⚠️ ${name} ${fundMoney(it.wallet, -g.cash)} 부족` : ` · ${name} 잔액 ${fundMoney(it.wallet, g.cash)}`;
+}
+// 내역 조회에 붙일 짧은 꼬리표
+function fundTag(it) {
+  if (!fundLedgerOf(it)) return '';
+  const n = Array.isArray(it.split) && it.split.length ? it.split.length : getFund().members.length;
+  const src = it.wallet === 'KRW' ? '원화회비' : it.wallet === 'LOCAL' ? '엔화회비' : `${fundMemberName(it.payer)} 대납`;
+  return ` · ${src} ${n}명`;
+}
+
 // ========== 앱 버전 정보 ==========
-const APP_VERSION = '1.6.3';
-const APP_BUILD = '2026-11-23';
-const APP_BUILD_NO = 38;   // 기능 변경마다 +1
-const APP_CACHE = 'v52';
+const APP_VERSION = '1.7.0';
+const APP_BUILD = '2026-12-20';
+const APP_BUILD_NO = 39;   // 기능 변경마다 +1
+const APP_CACHE = 'v53';
 const APP_CHANGELOG = [
+  { ver: '1.7.0', date: '2026-12-20', note: '「회비 장부」 추가 — 회원을 등록하고 원화 회비(선경비)·엔화 회비(현지 경비)를 걷어 정산. 소요경비 입력 때 어느 회비에서 냈는지·부담 대상(전원/특정 회원)·대납한 사람을 고르면 회원별 낸 돈·쓴 돈·남은 돈(추가 부담)이 계산됨. 회비가 모자라면 1인당 추가로 걷을 금액 안내, 정산 내용을 카카오톡 글로 보내기. 경비 항목에 항공료·렌트비 추가' },
   { ver: '1.6.3', date: '2026-11-24', note: '지도에서 선택 정확도 개선 — 시설(핀·아이콘)을 탭하면 그 시설의 등록명·정확 좌표로 맵코드 조회(기존엔 지역·주소명이 뜨던 문제). 빈 곳을 탭하면 주소로 표시' },
   { ver: '1.6.2', date: '2026-11-24', note: '맵코드 검색 2가지 개선 — ① 이름 검색을 구글 플레이스로(일본어·한국어도 정확히 좌표 매칭, 지도 탭은 반대로 그 지점의 명칭을 자동 획득) ② 결과에 「📌 일정에 추가」 버튼 추가(며칠차만 고르면 명칭·좌표·맵코드가 그대로 일정에 저장)' },
   { ver: '1.6.1', date: '2026-11-24', note: '맵코드 검색에 「지도에서 선택」 추가 — 일본어 이름을 몰라도 지도를 눌러 그 지점의 맵코드를 바로 조회(여행지로 지도 자동 이동). 탭한 지점 이름은 검색창에도 채워짐' },
@@ -5118,6 +5657,7 @@ function clearModalFields(type) {
     document.getElementById('ex-add-row').style.display = '';
     // 스캔 결과 배너 초기화
     if (typeof hideScanResult === 'function') hideScanResult();
+    initExFund(null);   // 회비 정산 칸 (마지막에 쓴 지갑을 기억)
     updateExpenseTotal();
   } else if (type === 'other') {
     document.getElementById('o-name').value = '';
@@ -5275,6 +5815,7 @@ function fillModalFields(type, it) {
     document.getElementById('ex-rows-container').innerHTML = '';
     addExpenseRow({ category: it.category, name: it.name, cost: it.cost });
     document.getElementById('ex-add-row').style.display = 'none';
+    initExFund(it);
     updateExpenseTotal();
   }
 }
@@ -5444,6 +5985,9 @@ function buildItemFromModal(type) {
     if (!base.name) { showToast('⚠️ 항목명을 입력하세요'); return null; }
     if (!base.date) { showToast('⚠️ 날짜를 입력하세요'); return null; }
     if (base.cost == null || base.cost <= 0) { showToast('⚠️ 금액을 입력하세요'); return null; }
+    const fundInfo = readExFund(base.currency);
+    if (fundInfo === null) return null;
+    Object.assign(base, fundInfo);
   } else {
     base.name = document.getElementById('o-name').value.trim();
     base.date = document.getElementById('o-date').value;
@@ -5468,7 +6012,7 @@ function saveItineraryItem() {
     newItems.forEach(it => items.push(it));
     saveItinerary(items);
     closeAddModal();
-    showToast(`✅ ${newItems.length}개 경비 항목 저장됨`);
+    showToast(`✅ ${newItems.length}개 경비 저장` + fundCashNote(newItems[0]));
     if (window.trackEvent) trackEvent('add_item', { item_type: 'expense', count: newItems.length });
     editingId = null;
     switchTab('itinerary', document.querySelector('.nav-btn'));
@@ -5491,7 +6035,7 @@ function saveItineraryItem() {
   fillItemMapcode(item.id, item.lat, item.lng, true);   // 좌표 있으면 맵코드 자동(지도선택·편집 포함)
   closeAddModal();
   const action = editingId ? '수정됨' : '추가됨';
-  showToast(`✅ ${escapeHtml(item.name)} ${action}` + (item.lat && item.lng ? ' · 맵코드 조회 중…' : ''));
+  showToast(`✅ ${escapeHtml(item.name)} ${action}` + (item.lat && item.lng ? ' · 맵코드 조회 중…' : '') + fundCashNote(item));
   if (window.trackEvent) trackEvent('add_item', { item_type: type, edit: editingId ? 1 : 0 });
   editingId = null;
 

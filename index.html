@@ -1369,6 +1369,15 @@
     transition: all 0.2s; margin-bottom: 10px;
   }
   .share-btn-kakao:active { transform: scale(0.97); }
+  .share-btn-file {
+    width: 100%; padding: 16px; border-radius: 16px; border: none; cursor: pointer;
+    background: var(--pink); color: #fff; font-size: 16px; font-weight: 800;
+    font-family: var(--font);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .share-btn-file:active { transform: scale(0.97); }
+  .share-hint { font-size: 12.5px; color: var(--text-dim); text-align: center; line-height: 1.6; margin: 8px 4px 0; }
+  .share-divider { font-size: 12.5px; font-weight: 700; color: var(--text-dim); margin: 18px 2px 8px; padding-top: 14px; border-top: 1px solid var(--card-border); }
   .share-btn-copy {
     width: 100%; padding: 13px; border-radius: 16px;
     background: var(--surface); border: 1.5px solid var(--input-border);
@@ -1489,11 +1498,16 @@
     <div class="share-trip-name" id="shareTripName">여행 이름</div>
     <div class="share-trip-meta" id="shareTripMeta"></div>
   </div>
+  <button class="share-btn-file" onclick="shareItineraryFile()">
+    <span style="font-size:20px;">📄</span> 일정표 파일 보내기
+  </button>
+  <div class="share-hint">받는 사람이 앱이 없어도 열립니다 · 장소마다 구글지도 버튼 · 경비·회비·예약번호는 빠집니다</div>
+  <div class="share-divider">이 앱을 쓰는 사람에게</div>
   <button class="share-btn-kakao" onclick="doShare('kakao')">
-    <span style="font-size:20px;">💬</span> 카카오톡으로 공유
+    <span style="font-size:20px;">💬</span> 앱 링크 보내기
   </button>
   <button class="share-btn-copy" onclick="doShare('copy')">
-    <span>🔗</span> 링크 복사
+    <span>🔗</span> 앱 링크 복사
   </button>
 </div>
 
@@ -3293,13 +3307,216 @@ window.addEventListener('beforeinstallprompt', e => {
 function generateShareUrl(trip) {
   try {
     // 회비 장부(회원 이름·낸 돈)는 일정 공유 링크에 싣지 않는다 — 정산은 「정산 내용 보내기」로 따로 보낸다
-    const { fund, ...shareTrip } = trip;
-    const data = JSON.stringify({ trip: shareTrip });
+    // 경비 기록·비용·예약번호도 뺀 순수 일정만 보낸다
+    const data = JSON.stringify({ trip: shareableTrip(trip) });
     // URL-safe base64: +/=  ->  -_~  (메신저 URL 인코딩에서 안전)
     const encoded = btoa(unescape(encodeURIComponent(data)))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '~');
     return SHARE_BASE_URL + '#share=' + encoded;
   } catch(e) { return SHARE_BASE_URL; }
+}
+
+// ===== 일정표 파일 공유 — 받는 사람이 이 앱이 없어도 열리는 일정표(HTML 한 장) =====
+// 순수 일정만 싣는다: 경비 기록·비용·예약번호·회비 장부는 뺀다
+const SHARE_DROP_FIELDS = ['cost','currency','payment','wallet','payer','split','subtotal','tax','resno'];
+function shareableTrip(trip) {
+  const items = planItems(trip.items).map(i => { const o = { ...i }; SHARE_DROP_FIELDS.forEach(k => delete o[k]); return o; });
+  const out = { id: trip.id, name: trip.name, createdAt: trip.createdAt, updatedAt: trip.updatedAt, items };
+  if (trip.recoFood) out.recoFood = trip.recoFood;
+  return out;
+}
+// 구글지도 장소 보기 링크 (앱·웹 양쪽에서 열리는 api=1 형식, 장소ID 우선)
+function sharePlaceUrl(p) {
+  const hasLL = p.lat != null && p.lng != null && p.lat !== '' && p.lng !== '';
+  const q = hasLL ? (p.lat + ',' + p.lng) : [p.name, p.addr].filter(Boolean).join(' ');
+  if (!q && !p.placeId) return '';
+  let u = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || p.placeId);
+  if (p.placeId) u += '&query_place_id=' + encodeURIComponent(p.placeId);
+  return u;
+}
+function buildShareHtml(trip) {
+  const e = escapeHtml;
+  const W = ['일','월','화','수','목','금','토'];
+  const md = ymd => { const dt = new Date(ymd + 'T00:00:00'); return isNaN(dt) ? ymd : (dt.getMonth()+1) + '/' + dt.getDate() + '(' + W[dt.getDay()] + ')'; };
+  const items = shareableTrip(trip).items;
+
+  // 날짜별 묶기 — 숙박은 체크인 날에 한 번만
+  const byDate = {}, all = [];
+  items.forEach(it => {
+    const d = (it.type === 'hotel' ? (it.checkin || it.date) : it.date) || '';
+    (byDate[d] = byDate[d] || []).push(it);
+    [it.date, it.checkin, it.checkout].forEach(x => { if (x) all.push(x); });
+  });
+  all.sort();
+  const dayNo = {};
+  if (all.length) {
+    let d = new Date(all[0] + 'T00:00:00'); const end = new Date(all[all.length - 1] + 'T00:00:00'); let n = 1;
+    while (d <= end && n <= 60) { dayNo[localYmd(d)] = n++; d.setDate(d.getDate() + 1); }
+  }
+  const nDays = Object.keys(dayNo).length;
+  const period = all.length ? (nDays > 1 ? md(all[0]) + '~' + md(all[all.length - 1]) + ' · ' + (nDays - 1) + '박 ' + nDays + '일' : md(all[0])) : '';
+  const dates = Object.keys(byDate).sort((a, b) => (a || 'z').localeCompare(b || 'z'));   // 날짜 없는 항목은 맨 뒤
+  const sorter = (a, b) => {
+    if (a.sortOrder != null && b.sortOrder != null) return a.sortOrder - b.sortOrder;
+    if (a.sortOrder != null) return -1;
+    if (b.sortOrder != null) return 1;
+    return (a.time || '').localeCompare(b.time || '');
+  };
+  const link = (url, cls, inner) => url ? `<a class="${cls}" href="${e(url)}" target="_blank" rel="noopener">${inner}</a>` : '';
+
+  const itemHtml = it => {
+    const type = it.type || 'other';
+    const name = it.name || it.airport || it.city || it.hotelName || '(이름 없음)';
+    const sub = [];
+    if (type === 'flight_arrival' || type === 'flight_departure') {
+      if (it.airport && it.airport !== name) sub.push(it.airport);
+      if (it.flight) sub.push('편명 ' + it.flight + (it.terminal ? ' · ' + it.terminal : ''));
+    } else if (type === 'hotel') {
+      if (it.checkin && it.checkout) sub.push('체크인 ' + md(it.checkin) + ' ~ 체크아웃 ' + md(it.checkout) + ' · ' + calcNights(it.checkin, it.checkout) + '박');
+    } else if (type === 'city') {
+      if (it.transport) sub.push('교통: ' + it.transport);
+    } else if (type === 'rental') {
+      if (it.start || it.end) sub.push('수령 ' + String(it.start || '-').replace('T', ' ') + ' ~ 반납 ' + String(it.end || '-').replace('T', ' '));
+    } else if (type === 'ferry') {
+      if (it.route) sub.push(it.route);
+    } else if (type === 'food') {
+      const m = [it.price, it.rating ? '★' + it.rating : ''].filter(Boolean).join(' · ');
+      if (m) sub.push(m);
+    } else if (type === 'sight') {
+      if (it.fee) sub.push('입장료 ' + it.fee);
+    }
+    const hasPlace = it.placeId || (it.lat != null && it.lng != null) || it.addr;
+    const url = hasPlace ? sharePlaceUrl({ name, addr: it.addr, placeId: it.placeId, lat: it.lat, lng: it.lng }) : '';
+    const telNo = it.phone ? String(it.phone).replace(/[^\d+\-]/g, '') : '';
+    const alts = ['foodAlts', 'cafeAlts'].map(k => {
+      const a = it[k];
+      if (!Array.isArray(a) || !a.length) return '';
+      const note = it[k + 'Note'];
+      return `<div class="alts"><div class="alts-h">${k === 'cafeAlts' ? '카페 선택' : '식당 선택'}</div>${note ? `<div class="alts-n">${e(note)}</div>` : ''}`
+        + a.map(x => link(sharePlaceUrl(x), 'alt', `<b>${e(x.name)}</b>${x.rating ? ` <i>★${e(x.rating)}</i>` : ''}${x.mapcode ? `<span>맵코드 ${e(x.mapcode)}</span>` : ''}`)).join('')
+        + '</div>';
+    }).join('');
+    return `<article class="it">
+<div class="ico">${getTypeIcon(type, it.kind)}</div>
+<div class="bd">
+${it.time ? `<div class="tm">${e(it.time)}</div>` : ''}
+<h3>${e(name)}</h3>
+${sub.map(l => `<p class="sub">${e(l)}</p>`).join('')}
+${it.addr ? `<p class="addr">${e(it.addr)}</p>` : ''}
+${it.memo ? `<p class="memo">${e(it.memo)}</p>` : ''}
+${it.mapcode ? `<p class="mc"><span>맵코드</span> <b>${e(it.mapcode)}</b></p>` : ''}
+<div class="acts">${link(url, 'gm', '구글지도에서 보기')}${telNo ? `<a class="tel" href="tel:${e(telNo)}">전화 ${e(it.phone)}</a>` : ''}</div>
+${alts}
+</div>
+</article>`;
+  };
+
+  let nav = '', body = '';
+  dates.forEach((d, i) => {
+    const list = byDate[d].slice().sort(sorter);
+    const title = d ? ((dayNo[d] ? dayNo[d] + '일차 · ' : '') + md(d)) : '날짜 미정';
+    if (d) nav += `<a href="#day${i}"><b>${dayNo[d] ? dayNo[d] + '일차' : ''}</b><span>${e(md(d))}</span></a>`;
+    // 이 날 동선: 좌표가 있는 곳을 순서대로 (구글지도 길찾기는 10곳까지)
+    const pts = list.filter(x => x.type !== 'hotel' && x.lat != null && x.lng != null).slice(0, 10);
+    let routeUrl = '';
+    if (pts.length >= 2) {
+      routeUrl = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent(pts[0].lat + ',' + pts[0].lng)
+        + '&destination=' + encodeURIComponent(pts[pts.length - 1].lat + ',' + pts[pts.length - 1].lng);
+      const wp = pts.slice(1, -1).map(x => x.lat + ',' + x.lng).join('|');
+      if (wp) routeUrl += '&waypoints=' + encodeURIComponent(wp);
+      routeUrl += '&travelmode=driving';
+    }
+    body += `<section id="day${i}"><div class="dh"><h2>${e(title)}</h2>${link(routeUrl, 'rt', '이 날 동선 보기')}</div>${list.map(itemHtml).join('')}</section>`;
+  });
+
+  let reco = '';
+  if (Array.isArray(trip.recoFood) && trip.recoFood.length) {
+    reco = '<section id="reco"><div class="dh"><h2>추천 식당</h2></div><p class="note">일정에는 넣지 않은 후보입니다. 이름을 누르면 구글지도가 열립니다.</p>'
+      + trip.recoFood.map(g => `<div class="alts open"><div class="alts-h">${e(g.dish || '')}</div>`
+        + (g.items || []).map(x => link(sharePlaceUrl(x), 'alt', `<b>${e(x.name)}</b>${x.rating ? ` <i>★${e(x.rating)}</i>` : ''}${x.area || x.mapcode ? `<span>${e([x.area, x.mapcode ? '맵코드 ' + x.mapcode : ''].filter(Boolean).join(' · '))}</span>` : ''}`)).join('')
+        + '</div>').join('') + '</section>';
+  }
+
+  const css = `*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;background:#EEF2F7;color:#111827;line-height:1.55;font-size:15px}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px 40px}
+header{background:#2563EB;color:#fff;padding:22px 18px 18px}
+header .in{max-width:720px;margin:0 auto}
+h1{margin:0;font-size:22px;letter-spacing:-.5px}
+header p{margin:6px 0 0;font-size:14px;opacity:.92}
+nav{position:sticky;top:0;z-index:5;background:#EEF2F7;display:flex;gap:8px;overflow-x:auto;padding:10px 14px;max-width:720px;margin:0 auto}
+nav a{flex:0 0 auto;text-decoration:none;color:#111827;background:#fff;border:1px solid #D5DCE6;border-radius:12px;padding:6px 14px;text-align:center;line-height:1.3}
+nav a b{display:block;font-size:14px}nav a span{font-size:12px;color:#5B6472}
+section{scroll-margin-top:64px;margin-top:18px}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px}
+h2{margin:0;font-size:17px;border-left:4px solid #2563EB;padding-left:9px}
+.rt{flex:0 0 auto;font-size:13px;font-weight:700;color:#2563EB;text-decoration:none;border:1px solid #2563EB;border-radius:999px;padding:6px 12px;background:#fff}
+.it{display:flex;gap:12px;background:#fff;border:1px solid #D5DCE6;border-radius:14px;padding:14px;margin-bottom:10px;break-inside:avoid}
+.ico{font-size:24px;line-height:1.2;flex:0 0 auto}
+.bd{min-width:0;flex:1}
+.tm{font-size:13.5px;font-weight:800;color:#2563EB}
+h3{margin:1px 0 4px;font-size:16px;letter-spacing:-.3px;word-break:keep-all}
+p{margin:3px 0}
+.sub{font-size:13.5px;font-weight:600}
+.addr{font-size:13px;color:#5B6472}
+.memo{font-size:13.5px;color:#374151;white-space:pre-line}
+.mc{font-size:14px}.mc span{font-size:11.5px;font-weight:700;color:#fff;background:#0F766E;border-radius:6px;padding:2px 7px}.mc b{letter-spacing:.3px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.gm,.tel{display:inline-block;text-decoration:none;font-weight:700;font-size:14px;border-radius:10px;padding:9px 14px}
+.gm{background:#2563EB;color:#fff}
+.tel{background:#fff;color:#111827;border:1px solid #D5DCE6}
+.alts{margin-top:11px;border-top:1px dashed #D5DCE6;padding-top:9px}
+.alts.open{border:1px solid #D5DCE6;border-radius:14px;background:#fff;padding:12px 14px;margin:0 0 10px}
+.alts-h{font-size:13px;font-weight:800;margin-bottom:3px}
+.alts-n{font-size:12.5px;color:#5B6472;margin-bottom:6px;white-space:pre-line}
+.alt{display:block;text-decoration:none;color:#111827;background:#F3F6FA;border:1px solid #D5DCE6;border-radius:10px;padding:8px 11px;margin-top:6px;font-size:14px}
+.alt b{color:#2563EB}.alt i{font-style:normal;font-size:12.5px;color:#B45309}.alt span{display:block;font-size:12.5px;color:#5B6472}
+.note{font-size:13px;color:#5B6472;margin:0 2px 8px}
+footer{margin-top:26px;text-align:center;font-size:12px;color:#5B6472}
+@media (prefers-color-scheme:dark){body,nav{background:#0F1115;color:#F2F2F7}nav a,.it,.rt,.tel,.alts.open{background:#1C1C1E;border-color:#3A3A3C;color:#F2F2F7}
+nav a span,.addr,.alts-n,.alt span,.note,footer{color:#A1A1AA}.memo{color:#D4D4D8}.alt{background:#26262A;border-color:#3A3A3C;color:#F2F2F7}
+.alt b,.tm,.rt{color:#7DB4FF}.rt{border-color:#7DB4FF}h2{border-color:#5AA2FF}.alts{border-color:#3A3A3C}}
+@media print{nav{display:none}body{background:#fff}.gm{color:#2563EB;background:#fff;border:1px solid #2563EB}}`;
+
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>${e(trip.name)} 일정표</title>
+<style>${css}</style></head>
+<body>
+<header><div class="in"><h1>${e(trip.name)}</h1><p>${e(period)}${period ? ' · ' : ''}장소마다 「구글지도에서 보기」를 누르면 구글지도가 열립니다</p></div></header>
+${nav ? `<nav>${nav}</nav>` : ''}
+<div class="wrap">
+${body}
+${reco}
+<footer>일본 여행 플래너에서 만든 일정표 · ${localYmd()} 기준</footer>
+</div>
+</body></html>`;
+}
+// 일정표 파일을 메신저로 보낸다. 파일 공유가 안 되는 브라우저(PC 등)는 파일로 저장한다
+async function shareItineraryFile() {
+  const trip = getActiveTrip();
+  if (!trip) return;
+  if (!planItems(trip.items).length) { showToast('⚠️ 공유할 일정이 없습니다'); return; }
+  let file, fname;
+  try {
+    fname = String(trip.name || '여행').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40) + '_일정표.html';
+    file = new File([buildShareHtml(trip)], fname, { type: 'text/html' });
+  } catch (err) { console.error('[shareFile]', err); showToast('⚠️ 일정표를 만들지 못했습니다'); return; }
+  closeShareModal();
+  if (window.trackEvent) trackEvent('share_file');
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: trip.name + ' 일정표' }); return; }
+    catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  showToast('📄 일정표 파일을 저장했습니다 — 메신저에서 파일로 보내 주세요');
 }
 
 function openShareModal() {
@@ -4800,11 +5017,12 @@ function fundTag(it) {
 }
 
 // ========== 앱 버전 정보 ==========
-const APP_VERSION = '1.8.1';
+const APP_VERSION = '1.9.0';
 const APP_BUILD = '2026-12-20';
-const APP_BUILD_NO = 42;   // 기능 변경마다 +1
-const APP_CACHE = 'v56';
+const APP_BUILD_NO = 43;   // 기능 변경마다 +1
+const APP_CACHE = 'v57';
 const APP_CHANGELOG = [
+  { ver: '1.9.0', date: '2026-12-20', note: '공유에 「일정표 파일 보내기」 추가 — 받는 사람이 이 앱이 없어도 열리는 일정표 한 장(일차별 일정·메모·맵코드, 장소마다 구글지도 버튼, 이 날 동선 보기). 공유에는 순수 일정만 실림(경비·비용·예약번호·회비 장부 제외, 앱 링크 공유도 동일)' },
   { ver: '1.8.1', date: '2026-12-20', note: '일정 목록에서 경비 기록을 뺌 — 경비는 「소요경비 → 내역 조회」에서 보고 고칩니다. 일차 계산과 "일정 N개"에서도 경비를 제외(출발 전 결제를 실제 결제일로 적어도 1일차가 밀리지 않음). 합계·회비 장부 계산은 그대로' },
   { ver: '1.8.0', date: '2026-12-20', note: '전체 점검 반영 — ① 신호가 없어도 저장된 일정이 바로 보임(구글지도 로딩과 분리) ② 일정을 고쳐도 맵코드·식당 선택·순서가 유지됨 ③ 같은 여행 파일을 다시 가져오면 「파일로 바꾸기」를 물음 ④ 렌트카 카드에 예약번호·수령/반납·전화(누르면 통화) 표시 ⑤ 일차 바로가기 줄, 여행 기간·D-day 표시 ⑥ 글자·버튼 크게, 다크 테마에서 안 보이던 글자 수정 ⑦ 날씨 탭 시간을 현지 시각으로, 오전 9시 전 날짜가 어제로 잡히던 문제 수정 ⑧ 경비 합계를 원화 기준으로(원화·엔화 따로 표시), 환율 계산기·체크리스트 메뉴 추가 ⑨ 설정 저장 버튼 하단 고정, 변경 이력 접기 ⑩ 공유 링크·가져오기 파일 검증 강화' },
   { ver: '1.7.1', date: '2026-12-20', note: '회비 장부 보완 — 걷은 내역마다 「수정」「삭제」 버튼 표시, 경비 내역에 수정(✏️) 버튼 추가. 삭제 확인창에서 「취소」를 눌러도 회원·회비 기록이 지워지던 문제 수정' },

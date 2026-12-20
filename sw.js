@@ -1,4 +1,4 @@
-const CACHE = 'japan-planner-v55';
+const CACHE = 'japan-planner-v56';
 const ASSETS = [
   '/japan-travel-planner/',
   '/japan-travel-planner/index.html',

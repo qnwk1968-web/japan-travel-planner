@@ -3306,7 +3306,7 @@ function openShareModal() {
   if (window.trackEvent) trackEvent('open_share');
   const trip = getActiveTrip();
   if (!trip) { showToast('공유할 여행이 없습니다'); return; }
-  const items = trip.items || [];
+  const items = planItems(trip.items);
   const dates = items.map(i => i.date || i.checkin).filter(Boolean).sort();
   const meta = `일정 ${items.length}개${dates.length ? ' · ' + dates[0] + (dates[dates.length-1] !== dates[0] ? ' ~ ' + dates[dates.length-1] : '') : ''}`;
   document.getElementById('shareTripName').textContent = trip.name;
@@ -3363,7 +3363,7 @@ function checkIncomingShare() {
     if (!data || !data.trip) throw new Error('trip 필드 없음');
     _sharedTripData = data.trip;
     const trip = data.trip;
-    const items = trip.items || [];
+    const items = planItems(trip.items);
     const dates = items.map(i => i.date || i.checkin).filter(Boolean).sort();
     const meta = `일정 ${items.length}개${dates.length ? ' · ' + dates[0] + (dates[dates.length-1] !== dates[0] ? ' ~ ' + dates[dates.length-1] : '') : ''}`;
     const nameEl = document.getElementById('shareImportName');
@@ -3404,7 +3404,7 @@ function checkIncomingShare_retry(tripData) {
     console.warn('[share] retry: elements still missing');
     return;
   }
-  const items = tripData.items || [];
+  const items = planItems(tripData.items);
   const dates = items.map(i => i.date || i.checkin).filter(Boolean).sort();
   const meta = `일정 ${items.length}개${dates.length ? ' · ' + dates[0] + (dates[dates.length-1] !== dates[0] ? ' ~ ' + dates[dates.length-1] : '') : ''}`;
   nameEl.textContent = tripData.name || '(이름 없음)';
@@ -4800,11 +4800,12 @@ function fundTag(it) {
 }
 
 // ========== 앱 버전 정보 ==========
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.8.1';
 const APP_BUILD = '2026-12-20';
-const APP_BUILD_NO = 41;   // 기능 변경마다 +1
-const APP_CACHE = 'v55';
+const APP_BUILD_NO = 42;   // 기능 변경마다 +1
+const APP_CACHE = 'v56';
 const APP_CHANGELOG = [
+  { ver: '1.8.1', date: '2026-12-20', note: '일정 목록에서 경비 기록을 뺌 — 경비는 「소요경비 → 내역 조회」에서 보고 고칩니다. 일차 계산과 "일정 N개"에서도 경비를 제외(출발 전 결제를 실제 결제일로 적어도 1일차가 밀리지 않음). 합계·회비 장부 계산은 그대로' },
   { ver: '1.8.0', date: '2026-12-20', note: '전체 점검 반영 — ① 신호가 없어도 저장된 일정이 바로 보임(구글지도 로딩과 분리) ② 일정을 고쳐도 맵코드·식당 선택·순서가 유지됨 ③ 같은 여행 파일을 다시 가져오면 「파일로 바꾸기」를 물음 ④ 렌트카 카드에 예약번호·수령/반납·전화(누르면 통화) 표시 ⑤ 일차 바로가기 줄, 여행 기간·D-day 표시 ⑥ 글자·버튼 크게, 다크 테마에서 안 보이던 글자 수정 ⑦ 날씨 탭 시간을 현지 시각으로, 오전 9시 전 날짜가 어제로 잡히던 문제 수정 ⑧ 경비 합계를 원화 기준으로(원화·엔화 따로 표시), 환율 계산기·체크리스트 메뉴 추가 ⑨ 설정 저장 버튼 하단 고정, 변경 이력 접기 ⑩ 공유 링크·가져오기 파일 검증 강화' },
   { ver: '1.7.1', date: '2026-12-20', note: '회비 장부 보완 — 걷은 내역마다 「수정」「삭제」 버튼 표시, 경비 내역에 수정(✏️) 버튼 추가. 삭제 확인창에서 「취소」를 눌러도 회원·회비 기록이 지워지던 문제 수정' },
   { ver: '1.7.0', date: '2026-12-20', note: '「회비 장부」 추가 — 회원을 등록하고 원화 회비(선경비)·엔화 회비(현지 경비)를 걷어 정산. 소요경비 입력 때 어느 회비에서 냈는지·부담 대상(전원/특정 회원)·대납한 사람을 고르면 회원별 낸 돈·쓴 돈·남은 돈(추가 부담)이 계산됨. 회비가 모자라면 1인당 추가로 걷을 금액 안내, 정산 내용을 카카오톡 글로 보내기. 경비 항목에 항공료·렌트비 추가' },
@@ -5313,7 +5314,7 @@ function updateTripBar() {
   if (!trip) return;
   if (nameEl) nameEl.textContent = trip.name;
   if (subEl) {
-    const cnt = (trip.items || []).length;
+    const cnt = planItems(trip.items).length;
     // 여행 기간·박수·출발까지 남은 날을 보여 준다 (날짜가 없으면 일정 개수만)
     const days = tripDays();
     if (days.length) {
@@ -5350,16 +5351,18 @@ function renderTripManager() {
   const sorted = [...trips].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
   el.innerHTML = sorted.map(trip => {
     const isActive = trip.id === activeId;
-    const cnt = (trip.items || []).length;
-    const firstDate = (trip.items||[]).filter(i=>i.date).map(i=>i.date).sort()[0] || '';
-    const lastDate  = (trip.items||[]).filter(i=>i.date).map(i=>i.date).sort().pop() || '';
+    const plan = planItems(trip.items);
+    const cnt = plan.length;
+    const exCnt = (trip.items || []).length - cnt;
+    const firstDate = plan.filter(i=>i.date).map(i=>i.date).sort()[0] || '';
+    const lastDate  = plan.filter(i=>i.date).map(i=>i.date).sort().pop() || '';
     const dateRange = firstDate ? `${firstDate}${lastDate && lastDate!==firstDate ? ' ~ '+lastDate : ''}` : trip.createdAt || '';
     return `
       <div class="trip-card${isActive ? ' active-trip' : ''}">
         <div class="trip-card-icon">${isActive ? '✈️' : '🗂️'}</div>
         <div class="trip-card-info" onclick="${isActive ? '' : `switchToTrip('${trip.id}')`}" style="${isActive?'':'cursor:pointer'}">
           <div class="trip-card-name">${escapeHtml(trip.name)}</div>
-          <div class="trip-card-meta">일정 ${cnt}개 · ${escapeHtml(dateRange)}</div>
+          <div class="trip-card-meta">일정 ${cnt}개${exCnt ? ' · 경비 ' + exCnt + '건' : ''} · ${escapeHtml(dateRange)}</div>
           ${isActive ? '<span class="trip-card-active-badge">현재 여행</span>' : ''}
         </div>
         <div class="trip-card-actions">
@@ -5500,7 +5503,8 @@ function deleteTripConfirm(id) {
   const trips = getAllTrips();
   const trip = trips.find(t => t.id === id);
   if (!trip) return;
-  if (!confirm(`"${trip.name}" 여행을 삭제할까요?\n일정 ${(trip.items||[]).length}개가 모두 삭제됩니다.`)) return;
+  const delPlan = planItems(trip.items).length, delEx = (trip.items || []).length - delPlan;
+  if (!confirm(`"${trip.name}" 여행을 삭제할까요?\n일정 ${delPlan}개${delEx ? '·경비 ' + delEx + '건' : ''}이 모두 삭제됩니다.`)) return;
   let newTrips = trips.filter(t => t.id !== id);
   if (newTrips.length === 0) {
     const def = { id: makeTripId(), name: '나의 여행', createdAt: localYmd(), items: [] };
@@ -5532,9 +5536,11 @@ function saveItinerary(arr) {
   }
 }
 
+// 경비 기록(type 'expense')은 일정이 아니다 — 일정 목록·일차 계산·"일정 N개"에서 빼고 「소요경비 → 내역 조회」에서만 다룬다
+function planItems(items) { return (items || []).filter(i => i && i.type !== 'expense'); }
 function renderItinerary() {
   renderExpenseCard();
-  const items = getItinerary();
+  const items = planItems(getItinerary());
   const el = document.getElementById('itineraryList');
   const jumpEl = document.getElementById('dayJump');
   if (!items.length) {
@@ -6260,8 +6266,8 @@ function buildItemFromModal(type) {
 const KEEP_ON_EDIT = ['mapcode','placeId','sortOrder','foodAlts','cafeAlts','foodAltsNote','cafeAltsNote','kind','rating','price','subtotal','tax'];
 // 손으로 순서를 바꾼 날(sortOrder가 있는 날)에 새 항목을 넣을 때 — 맨 아래가 아니라 시간 순서 자리에 끼운다
 function placeNewItemByTime(items, item) {
-  if (!item || item.type === 'hotel' || !item.date) return;
-  const day = items.filter(i => i !== item && i.type !== 'hotel' && i.date === item.date && i.sortOrder != null)
+  if (!item || item.type === 'hotel' || item.type === 'expense' || !item.date) return;
+  const day = items.filter(i => i !== item && i.type !== 'hotel' && i.type !== 'expense' && i.date === item.date && i.sortOrder != null)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   if (!day.length) return;
   let pos = day.length;
@@ -6425,7 +6431,9 @@ function quickAddPlace(placeData) {
 function closeQuickAdd() { document.getElementById('quickAddModal').classList.remove('open'); quickAddData = null; }
 // 활성 여행의 날짜 범위에서 '일차' 목록 생성(기간 증감 자동 반영)
 function tripDays(){
-  const items = getItinerary();
+  const all = getItinerary();
+  const plan = planItems(all);
+  const items = plan.length ? plan : all;   // 경비만 있는 여행은 경비 날짜로
   const ds = [];
   items.forEach(i => { if (i.date) ds.push(i.date); if (i.checkin) ds.push(i.checkin); if (i.checkout) ds.push(i.checkout); });
   const valid = ds.filter(Boolean).sort();
@@ -8281,6 +8289,8 @@ function moveItem(id, contextDate, dir) {
     const type = it.type || 'other';
     if (type === 'hotel' && it.checkin && it.checkout) {
       // skip - hotels span days
+    } else if (type === 'expense') {
+      // skip - 경비 기록은 일정 목록에 없으므로 순서 바꾸기에서도 뺀다
     } else if ((it.date || '날짜 미정') === contextDate) {
       dayItems.push(it);
     }
